@@ -22,7 +22,7 @@ import (
 	"go.uber.org/zap/zapcore"
 )
 
-func TestParseLevelDefaultsToInfoWhenUnset(t *testing.T) {
+func TestParseLevelDefaultsToWarnWhenUnset(t *testing.T) {
 	lvl, err := parseLevel("")
 	require.NoError(t, err)
 	assert.Equal(t, zapcore.WarnLevel, lvl.Level())
@@ -34,7 +34,7 @@ func TestParseLevelAppliesValidLevel(t *testing.T) {
 	assert.Equal(t, zapcore.ErrorLevel, lvl.Level())
 }
 
-func TestParseLevelFallsBackToInfoAndErrorsOnInvalid(t *testing.T) {
+func TestParseLevelFallsBackToWarnAndErrorsOnInvalid(t *testing.T) {
 	lvl, err := parseLevel("not-a-level")
 	require.Error(t, err)
 	assert.Equal(t, zapcore.WarnLevel, lvl.Level(), "should fall back to INFO")
