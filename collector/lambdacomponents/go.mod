@@ -3,9 +3,11 @@ module github.com/open-telemetry/opentelemetry-lambda/collector/lambdacomponents
 go 1.26.10
 
 require (
+	github.com/open-telemetry/opentelemetry-collector-contrib/connector/routingconnector v0.166.0
 	github.com/open-telemetry/opentelemetry-collector-contrib/connector/spanmetricsconnector v0.166.0
 	github.com/open-telemetry/opentelemetry-collector-contrib/exporter/prometheusremotewriteexporter v0.166.0
 	github.com/open-telemetry/opentelemetry-collector-contrib/extension/basicauthextension v0.166.0
+	github.com/open-telemetry/opentelemetry-collector-contrib/extension/healthcheckextension v0.166.0
 	github.com/open-telemetry/opentelemetry-collector-contrib/extension/sigv4authextension v0.166.0
 	github.com/open-telemetry/opentelemetry-collector-contrib/processor/attributesprocessor v0.166.0
 	github.com/open-telemetry/opentelemetry-collector-contrib/processor/filterprocessor v0.166.0
@@ -172,6 +174,7 @@ require (
 	github.com/open-telemetry/opentelemetry-collector-contrib/internal/common v0.166.0 // indirect
 	github.com/open-telemetry/opentelemetry-collector-contrib/internal/coreinternal v0.166.0 // indirect
 	github.com/open-telemetry/opentelemetry-collector-contrib/internal/filter v0.166.0 // indirect
+	github.com/open-telemetry/opentelemetry-collector-contrib/internal/healthcheck v0.166.0 // indirect
 	github.com/open-telemetry/opentelemetry-collector-contrib/internal/k8sconfig v0.166.0 // indirect
 	github.com/open-telemetry/opentelemetry-collector-contrib/internal/metadataproviders v0.166.0 // indirect
 	github.com/open-telemetry/opentelemetry-collector-contrib/internal/pdatautil v0.166.0 // indirect
@@ -182,6 +185,7 @@ require (
 	github.com/open-telemetry/opentelemetry-collector-contrib/pkg/pdatautil v0.161.0 // indirect
 	github.com/open-telemetry/opentelemetry-collector-contrib/pkg/resourcetotelemetry v0.166.0 // indirect
 	github.com/open-telemetry/opentelemetry-collector-contrib/pkg/sampling v0.166.0 // indirect
+	github.com/open-telemetry/opentelemetry-collector-contrib/pkg/status v0.166.0 // indirect
 	github.com/open-telemetry/opentelemetry-collector-contrib/pkg/translator/prometheus v0.166.0 // indirect
 	github.com/open-telemetry/opentelemetry-collector-contrib/pkg/translator/prometheusremotewrite v0.166.0 // indirect
 	github.com/open-telemetry/opentelemetry-lambda/collector v0.98.0 // indirect
