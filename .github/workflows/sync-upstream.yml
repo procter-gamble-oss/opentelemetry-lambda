@@ -1,0 +1,252 @@
+name: Sync from Upstream
+
+on:
+  schedule:
+    # Run every Monday at 00:00 UTC
+    - cron: '0 0 * * 1'
+  workflow_dispatch:
+
+concurrency:
+  group: sync-upstream
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+  issues: write
+  pull-requests: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check GitHub App configuration
+        id: app-config
+        env:
+          CLIENT_ID: ${{ vars.OTELBOT_LAMBDA_CLIENT_ID }}
+          PRIVATE_KEY: ${{ secrets.OTELBOT_LAMBDA_PRIVATE_KEY }}
+        run: |
+          if [ -n "$CLIENT_ID" ] && [ -n "$PRIVATE_KEY" ]; then
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+          elif [ -n "$CLIENT_ID" ] || [ -n "$PRIVATE_KEY" ]; then
+            echo "::error::Set both OTELBOT_LAMBDA_CLIENT_ID and OTELBOT_LAMBDA_PRIVATE_KEY."
+            exit 1
+          else
+            echo "::warning::GitHub App credentials are not configured. Using GITHUB_TOKEN; PR workflows may require approval, and auto-merge will be skipped."
+          fi
+
+      # An app token is needed so pushes and PR updates trigger the normal PR workflows.
+      - name: Create GitHub App token
+        if: steps.app-config.outputs.configured == 'true'
+        id: app-token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ vars.OTELBOT_LAMBDA_CLIENT_ID }}
+          private-key: ${{ secrets.OTELBOT_LAMBDA_PRIVATE_KEY }}
+          permission-contents: write
+          permission-issues: write
+          permission-pull-requests: write
+          permission-workflows: write
+
+      - name: Checkout main
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Merge upstream
+        id: merge
+        env:
+          BRANCH: sync-upstream-${{ github.run_id }}-${{ github.run_attempt }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git remote add upstream https://github.com/open-telemetry/opentelemetry-lambda.git
+          git fetch upstream main
+          git switch -c "$BRANCH"
+          if git merge upstream/main --no-edit; then
+            echo "conflict=false" >> "$GITHUB_OUTPUT"
+          else
+            git diff --name-only --diff-filter=U > "$RUNNER_TEMP/upstream-conflicts.txt"
+            if [ ! -s "$RUNNER_TEMP/upstream-conflicts.txt" ]; then
+              echo "::error::Upstream merge failed without identifiable merge conflicts."
+              exit 1
+            fi
+            echo "conflict=true" >> "$GITHUB_OUTPUT"
+            echo "::error::Upstream merge conflicts detected; existing sync PRs will be retained."
+            {
+              echo "### Upstream merge conflicts"
+              echo '```'
+              cat "$RUNNER_TEMP/upstream-conflicts.txt"
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Report merge conflicts
+        if: steps.merge.outputs.conflict == 'true'
+        uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7
+        with:
+          github-token: ${{ steps.app-token.outputs.token || github.token }}
+          script: |
+            const fs = require('fs');
+            const { owner, repo } = context.repo;
+            const marker = '<!-- upstream-sync-merge-conflict -->';
+            const runUrl = `${context.serverUrl}/${owner}/${repo}/actions/runs/${context.runId}`;
+            const paths = fs.readFileSync(`${process.env.RUNNER_TEMP}/upstream-conflicts.txt`, 'utf8');
+            const files = paths.slice(0, 50000).replace(/```/g, '`\u200b``');
+            const report = [
+              `The upstream sync could not merge \`upstream/main\` into \`main\`. [View the workflow run](${runUrl}).`,
+              '',
+              'Conflicting files:',
+              '```',
+              files.trimEnd(),
+              '```',
+              ...(paths.length > 50000 ? ['File list truncated; see the workflow run for the full list.'] : []),
+              '',
+              'Resolve the conflicts in a branch and merge the resolution into `main`. Existing sync PRs have been left open.'
+            ].join('\n');
+            const issues = await github.paginate(github.rest.issues.listForRepo, {
+              owner, repo, state: 'open', per_page: 100
+            });
+            const issue = issues.find(item => !item.pull_request && item.body?.includes(marker));
+            if (issue) {
+              await github.rest.issues.createComment({
+                owner, repo, issue_number: issue.number, body: report
+              });
+              console.log(`Updated conflict issue: ${issue.html_url}`);
+            } else {
+              const { data: created } = await github.rest.issues.create({
+                owner, repo, title: 'Upstream sync merge conflicts',
+                body: `${marker}\n${report}`
+              });
+              console.log(`Created conflict issue: ${created.html_url}`);
+            }
+
+      - name: Fail on merge conflicts
+        if: steps.merge.outputs.conflict == 'true'
+        run: exit 1
+
+      - name: Set up Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: collector/lambdacomponents/go.mod
+          cache-dependency-path: collector/lambdacomponents/go.sum
+
+      - name: Tidy Lambda component dependencies
+        working-directory: collector/lambdacomponents
+        run: go mod tidy
+
+      - name: Commit and push sync
+        id: push
+        env:
+          BRANCH: sync-upstream-${{ github.run_id }}-${{ github.run_attempt }}
+          APP_TOKEN: ${{ steps.app-token.outputs.token || github.token }}
+        run: |
+          git add collector/lambdacomponents/go.mod collector/lambdacomponents/go.sum
+          if ! git diff --cached --quiet; then
+            git commit -m "chore: tidy Lambda component dependencies"
+          fi
+          if git diff --quiet origin/main HEAD; then
+            echo "No changes to sync from upstream"
+            exit 0
+          fi
+          auth="$(printf 'x-access-token:%s' "$APP_TOKEN" | base64 -w 0)"
+          git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $auth" push origin "HEAD:refs/heads/$BRANCH"
+          echo "has_pr=true" >> "$GITHUB_OUTPUT"
+
+      - name: Create pull request
+        id: pull-request
+        if: steps.push.outputs.has_pr == 'true'
+        uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7
+        env:
+          BRANCH: sync-upstream-${{ github.run_id }}-${{ github.run_attempt }}
+        with:
+          github-token: ${{ steps.app-token.outputs.token || github.token }}
+          script: |
+            const { data: pr } = await github.rest.pulls.create({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              title: 'Sync from upstream OpenTelemetry Lambda',
+              head: process.env.BRANCH,
+              base: 'main',
+              body: 'Syncs changes from https://github.com/open-telemetry/opentelemetry-lambda and tidies the Lambda component Go module. Review and merge when required checks and approvals pass.'
+            });
+            core.setOutput('number', pr.number);
+            console.log(`Pull request created: ${pr.html_url}`);
+
+      - name: Close previous sync pull requests
+        uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7
+        env:
+          NEW_PR_NUMBER: ${{ steps.pull-request.outputs.number }}
+        with:
+          github-token: ${{ steps.app-token.outputs.token || github.token }}
+          script: |
+            const pulls = await github.paginate(github.rest.pulls.list, {
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              state: 'open',
+              base: 'main',
+              per_page: 100
+            });
+            const matches = pulls.filter(pr =>
+              pr.head.repo?.full_name === `${context.repo.owner}/${context.repo.repo}` &&
+              pr.head.ref.startsWith('sync-upstream-') &&
+              String(pr.number) !== process.env.NEW_PR_NUMBER
+            );
+            for (const pr of matches) {
+              await github.rest.pulls.update({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                pull_number: pr.number,
+                state: 'closed'
+              });
+              console.log(`Closed ${pr.html_url}; retained branch ${pr.head.ref}.`);
+            }
+
+      - name: Enable auto-merge when protected
+        if: steps.push.outputs.has_pr == 'true' && steps.app-config.outputs.configured == 'true'
+        uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7
+        env:
+          PR_NUMBER: ${{ steps.pull-request.outputs.number }}
+        with:
+          github-token: ${{ steps.app-token.outputs.token }}
+          script: |
+            const { owner, repo } = context.repo;
+            const { data: repository } = await github.rest.repos.get({ owner, repo });
+            const rules = await github.paginate(github.rest.repos.getBranchRules, {
+              owner, repo, branch: 'main', per_page: 100
+            });
+            const hasChecks = rules.some(rule =>
+              rule.type === 'required_status_checks' &&
+              rule.parameters?.required_status_checks?.length > 0
+            );
+            const hasReviews = rules.some(rule =>
+              rule.type === 'pull_request' &&
+              rule.parameters?.required_approving_review_count > 0
+            );
+            if (!repository.allow_auto_merge || !hasChecks || !hasReviews) {
+              core.warning('Auto-merge skipped: enable repository auto-merge and require status checks and approving reviews on main.');
+              return;
+            }
+            const number = Number(process.env.PR_NUMBER);
+            const { data: pr } = await github.rest.pulls.get({ owner, repo, pull_number: number });
+            if (pr.draft) {
+              core.warning('Auto-merge skipped for draft sync PR.');
+              return;
+            }
+            const result = await github.graphql(`
+              query($id: ID!) {
+                node(id: $id) {
+                  ... on PullRequest { autoMergeRequest { enabledAt } }
+                }
+              }
+            `, { id: pr.node_id });
+            if (!result.node.autoMergeRequest) {
+              await github.graphql(`
+                mutation($id: ID!, $head: GitObjectID!) {
+                  enablePullRequestAutoMerge(input: {
+                    pullRequestId: $id, expectedHeadOid: $head, mergeMethod: MERGE
+                  }) { pullRequest { number } }
+                }
+              `, { id: pr.node_id, head: pr.head.sha });
+            }
