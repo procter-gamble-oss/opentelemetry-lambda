@@ -43,8 +43,8 @@ These 2 layers are meant to be used in conjunction to instrument your lambda fun
 ## FAQ
 
 * **What exporters/receivers/processors are included from the OpenTelemetry Collector?**
-    > You can check out [the stripped-down collector's imports](https://github.com/open-telemetry/opentelemetry-lambda/blob/main/collector/lambdacomponents/default.go#L18) in this repository for a full list of currently included components.
-
+    > You can check out [the stripped-down collector's imports](https://github.com/open-telemetry/opentelemetry-lambda/blob/main/collector/lambdacomponents/default.go) in this repository for a full list of currently included components.
+    >
     > Self-built binaries of the collector have **experimental** support for a custom set of connectors/exporters/receivers/processors. For more information, see [(Experimental) Customized collector build](./collector/README.md#experimental-customized-collector-build)
 * **Is the Lambda layer provided or do I need to build it and distribute it myself?**
     > This repository provides pre-built Lambda layers, their ARNs are available in the [Releases](https://github.com/open-telemetry/opentelemetry-lambda/releases). You can also build the layers manually and publish them in your AWS account. This repo has files to facilitate doing that. More information is provided in [the Collector folder's README](collector/README.md).
@@ -52,6 +52,23 @@ These 2 layers are meant to be used in conjunction to instrument your lambda fun
 ## Design Proposal
 
 To get a better understanding of the proposed design for the OpenTelemetry Lambda extension, you can see the [Design Proposal here.](docs/design_proposal.md)
+
+## Wrapper Script Configuration
+
+Each language layer includes a wrapper script (`otel-handler` or `otel-instrument`) that is invoked via `AWS_LAMBDA_EXEC_WRAPPER` before the Lambda runtime starts. These scripts configure the following environment variables:
+
+### `OTEL_PROPAGATORS`
+
+If not already set, the wrapper scripts default `OTEL_PROPAGATORS` to `tracecontext,baggage,xray`.
+
+### `OTEL_RESOURCE_ATTRIBUTES`
+
+The wrapper scripts extend `OTEL_RESOURCE_ATTRIBUTES` with:
+
+- **`service.name`** — set to the Lambda function name (`AWS_LAMBDA_FUNCTION_NAME`) if not already present.
+- **`cloud.account.id`** — the AWS account ID, read from a symlink at `/tmp/.otel-aws-account-id` that is created by the collector extension during registration. This is added automatically when the collector layer is used alongside a language layer. If the symlink does not exist (e.g., when running without the collector layer), the attribute is silently skipped.
+
+User-provided values in `OTEL_RESOURCE_ATTRIBUTES` are never overwritten.
 
 ## Features
 
@@ -126,31 +143,33 @@ See the [Contributing Guide](CONTRIBUTING.md) for details.
 
 ### Maintainers
 
+- [James Thompson](https://github.com/thompson-tomo)
 - [Serkan Özal](https://github.com/serkan-ozal), Catchpoint
-- [Tyler Benson](https://github.com/tylerbenson), ServiceNow
-- [Warre Pessers](https://github.com/wpessers)
+- [Tyler Benson](https://github.com/tylerbenson), Mainwave
+- [Warre Pessers](https://github.com/wpessers), Dash0
 
 For more information about the maintainer role, see the [community repository](https://github.com/open-telemetry/community/blob/main/guides/contributor/membership.md#maintainer).
 
 ### Approvers
 
-- [Ivan Santos](https://github.com/pragmaticivan)
-- [Maxime David](https://github.com/maxday)
+- [Lukas Hering](https://github.com/herin049)
+- [Raphael Manke](https://github.com/raphaelmanke), Dash0
 
 For more information about the approver role, see the [community repository](https://github.com/open-telemetry/community/blob/main/guides/contributor/membership.md#approver).
 
-### Emeritus Maintainers
+### Emeritus
 
-- [Alex Boten](https://github.com/codeboten)
-- [Anthony Mirabella](https://github.com/Aneurysm9)
-- [Raphael Philipe Mendes da Silva](https://github.com/rapphil)
-
-For more information about the emeritus role, see the [community repository](https://github.com/open-telemetry/community/blob/main/guides/contributor/membership.md#emeritus-maintainerapprovertriager).
-
-### Emeritus Approvers
-
-- [Lei Wang](https://github.com/wangzlei)
-- [Nathaniel Ruiz Nowell](https://github.com/NathanielRN)
-- [Tristan Sloughter](https://github.com/tsloughter)
+- [Alex Boten](https://github.com/codeboten), Maintainer
+- [Anthony Mirabella](https://github.com/Aneurysm9), Maintainer
+- [Ivan Santos](https://github.com/pragmaticivan), Approver
+- [Lei Wang](https://github.com/wangzlei), Approver
+- [Maxime David](https://github.com/maxday), Approver
+- [Nathaniel Ruiz Nowell](https://github.com/NathanielRN), Approver
+- [Raphael Philipe Mendes da Silva](https://github.com/rapphil), Maintainer
+- [Tristan Sloughter](https://github.com/tsloughter), Approver
 
 For more information about the emeritus role, see the [community repository](https://github.com/open-telemetry/community/blob/main/guides/contributor/membership.md#emeritus-maintainerapprovertriager).
+
+### Thanks to all the people who have contributed
+
+[![contributors](https://contributors-img.web.app/image?repo=open-telemetry/opentelemetry-lambda)](https://github.com/open-telemetry/opentelemetry-lambda/graphs/contributors)

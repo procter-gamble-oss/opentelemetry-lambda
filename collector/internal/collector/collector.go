@@ -32,7 +32,9 @@ import (
 	"go.uber.org/zap"
 	"go.uber.org/zap/zapcore"
 
+	"github.com/open-telemetry/opentelemetry-lambda/collector/internal/confmap/converter/deprecatedprocessorconverter"
 	"github.com/open-telemetry/opentelemetry-lambda/collector/internal/confmap/converter/disablequeuedretryconverter"
+	"github.com/open-telemetry/opentelemetry-lambda/collector/internal/logging"
 )
 
 // Collector runs a single otelcol as a go routine within the
@@ -45,6 +47,7 @@ type Collector struct {
 	stopped   bool
 	logger    *zap.Logger
 	version   string
+	coreFunc  func(zapcore.LevelEnabler) zapcore.Core
 }
 
 func getConfig(logger *zap.Logger) string {
@@ -79,6 +82,9 @@ func NewCollector(logger *zap.Logger, factories otelcol.Factories, version strin
 				confmap.NewConverterFactory(func(set confmap.ConverterSettings) confmap.Converter {
 					return disablequeuedretryconverter.New()
 				}),
+				confmap.NewConverterFactory(func(set confmap.ConverterSettings) confmap.Converter {
+					return deprecatedprocessorconverter.New(l)
+				}),
 			},
 		},
 	}
@@ -88,6 +94,7 @@ func NewCollector(logger *zap.Logger, factories otelcol.Factories, version strin
 		cfgProSet: cfgSet,
 		logger:    logger,
 		version:   version,
+		coreFunc:  logging.NewCore,
 	}
 	return col
 }
@@ -103,8 +110,8 @@ func (c *Collector) Start(ctx context.Context) error {
 		Factories: func() (otelcol.Factories, error) {
 			return c.factories, nil
 		},
-		LoggingOptions: []zap.Option{zap.WrapCore(func(_ zapcore.Core) zapcore.Core {
-			return c.logger.Core()
+		LoggingOptions: []zap.Option{zap.WrapCore(func(collectorCore zapcore.Core) zapcore.Core {
+			return c.coreFunc(collectorCore)
 		})},
 	}
 	var err error
@@ -115,30 +122,27 @@ func (c *Collector) Start(ctx context.Context) error {
 
 	c.appDone = make(chan struct{})
 
+	var appErr error
 	go func() {
 		defer close(c.appDone)
-		appErr := c.svc.Run(ctx)
-		if appErr != nil {
-			err = appErr
-		}
+		appErr = c.svc.Run(ctx)
 	}()
 
 	for {
 		state := c.svc.GetState()
-
-		// While waiting for collector start, an error was found. Most likely
-		// an invalid custom collector configuration file.
-		if err != nil {
-			return err
-		}
-
 		switch state {
 		case otelcol.StateStarting:
 			// NoOp
 		case otelcol.StateRunning:
 			return nil
 		default:
-			err = fmt.Errorf("unable to start, otelcol state is %s", state.String())
+			// The collector sets this state before Run returns. Wait for Run so its
+			// error, most likely an invalid collector configuration, is not lost.
+			<-c.appDone
+			if appErr != nil {
+				return appErr
+			}
+			return fmt.Errorf("unable to start, otelcol state is %s", state.String())
 		}
 	}
 }
