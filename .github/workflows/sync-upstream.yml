@@ -1,5 +1,9 @@
 name: Sync from Upstream
 
+# Set SYNC_UPSTREAM_PAT to a fine-grained PAT with access to this repository
+# and read/write Contents, Workflows, Issues, and Pull requests permissions.
+# The token owner must have access to the repository; organization approval or
+# SSO authorization may also be required.
 on:
   schedule:
     # Run every Monday at 00:00 UTC
@@ -11,41 +15,20 @@ concurrency:
   cancel-in-progress: false
 
 permissions:
-  contents: write
-  issues: write
-  pull-requests: write
+  contents: read
 
 jobs:
   sync:
     runs-on: ubuntu-latest
     steps:
-      - name: Check GitHub App configuration
-        id: app-config
+      - name: Check sync token configuration
         env:
-          CLIENT_ID: ${{ vars.OTELBOT_LAMBDA_CLIENT_ID }}
-          PRIVATE_KEY: ${{ secrets.OTELBOT_LAMBDA_PRIVATE_KEY }}
+          SYNC_TOKEN: ${{ secrets.SYNC_UPSTREAM_PAT }}
         run: |
-          if [ -n "$CLIENT_ID" ] && [ -n "$PRIVATE_KEY" ]; then
-            echo "configured=true" >> "$GITHUB_OUTPUT"
-          elif [ -n "$CLIENT_ID" ] || [ -n "$PRIVATE_KEY" ]; then
-            echo "::error::Set both OTELBOT_LAMBDA_CLIENT_ID and OTELBOT_LAMBDA_PRIVATE_KEY."
+          if [ -z "$SYNC_TOKEN" ]; then
+            echo "::error::Set the SYNC_UPSTREAM_PAT secret to a PAT with Contents, Workflows, Issues, and Pull requests read/write permissions."
             exit 1
-          else
-            echo "::warning::GitHub App credentials are not configured. Using GITHUB_TOKEN; PR workflows may require approval, and auto-merge will be skipped."
           fi
-
-      # An app token is needed so pushes and PR updates trigger the normal PR workflows.
-      - name: Create GitHub App token
-        if: steps.app-config.outputs.configured == 'true'
-        id: app-token
-        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
-        with:
-          client-id: ${{ vars.OTELBOT_LAMBDA_CLIENT_ID }}
-          private-key: ${{ secrets.OTELBOT_LAMBDA_PRIVATE_KEY }}
-          permission-contents: write
-          permission-issues: write
-          permission-pull-requests: write
-          permission-workflows: write
 
       - name: Checkout main
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -111,7 +94,7 @@ jobs:
         if: steps.merge.outputs.conflict == 'true'
         uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7
         with:
-          github-token: ${{ steps.app-token.outputs.token || github.token }}
+          github-token: ${{ secrets.SYNC_UPSTREAM_PAT }}
           script: |
             const fs = require('fs');
             const { owner, repo } = context.repo;
@@ -166,7 +149,7 @@ jobs:
         id: push
         env:
           BRANCH: sync-upstream-${{ github.run_id }}-${{ github.run_attempt }}
-          APP_TOKEN: ${{ steps.app-token.outputs.token || github.token }}
+          SYNC_TOKEN: ${{ secrets.SYNC_UPSTREAM_PAT }}
         run: |
           git add collector/go.mod collector/go.sum collector/lambdacomponents/go.mod collector/lambdacomponents/go.sum
           if ! git diff --cached --quiet; then
@@ -176,7 +159,8 @@ jobs:
             echo "No changes to sync from upstream"
             exit 0
           fi
-          auth="$(printf 'x-access-token:%s' "$APP_TOKEN" | base64 -w 0)"
+          auth="$(printf 'x-access-token:%s' "$SYNC_TOKEN" | base64 -w 0)"
+          echo "::add-mask::$auth"
           git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $auth" push origin "HEAD:refs/heads/$BRANCH"
           echo "has_pr=true" >> "$GITHUB_OUTPUT"
 
@@ -188,7 +172,7 @@ jobs:
           BRANCH: sync-upstream-${{ github.run_id }}-${{ github.run_attempt }}
           RELEASE_TAG: ${{ steps.merge.outputs.release_tag }}
         with:
-          github-token: ${{ steps.app-token.outputs.token || github.token }}
+          github-token: ${{ secrets.SYNC_UPSTREAM_PAT }}
           script: |
             const { data: pr } = await github.rest.pulls.create({
               owner: context.repo.owner,
@@ -206,7 +190,7 @@ jobs:
         env:
           NEW_PR_NUMBER: ${{ steps.pull-request.outputs.number }}
         with:
-          github-token: ${{ steps.app-token.outputs.token || github.token }}
+          github-token: ${{ secrets.SYNC_UPSTREAM_PAT }}
           script: |
             const pulls = await github.paginate(github.rest.pulls.list, {
               owner: context.repo.owner,
