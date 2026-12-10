@@ -369,12 +369,16 @@ github.com/mwitkow/go-conntrack v0.0.0-20190716064945-2f068394615f h1:KUppIJq7/+
 github.com/mwitkow/go-conntrack v0.0.0-20190716064945-2f068394615f/go.mod h1:qRWi+5nqEBWmkhHvq77mSJWrCKwh8bxhgT7d/eI7P4U=
 github.com/oklog/ulid/v2 v2.1.2 h1:IEclFb9JNvzYA6MW2SCxbLzcHTVsfqm3PrqGQJH5zec=
 github.com/oklog/ulid/v2 v2.1.2/go.mod h1:rcEKHmBBKfef9DhnvX7y1HZBYxjXb0cP5ExxNsTT1QQ=
+github.com/open-telemetry/opentelemetry-collector-contrib/connector/routingconnector v0.167.0 h1:mKfSspn2Y0F/h3Je6AZegRkiRxQgECJxTRWKxZjIToQ=
+github.com/open-telemetry/opentelemetry-collector-contrib/connector/routingconnector v0.167.0/go.mod h1:65cdEzDGWZIZ2s3v/Gs9vFbM9n0aa3uHubznmqcj2yw=
 github.com/open-telemetry/opentelemetry-collector-contrib/connector/spanmetricsconnector v0.167.0 h1:a3Y03dB+mIp5SaIf3OqvQS2ZXKv49uIfUjs+CFY4Jro=
 github.com/open-telemetry/opentelemetry-collector-contrib/connector/spanmetricsconnector v0.167.0/go.mod h1:vH6wOktCFQFLsapL5nsNCB1bdgcjoOoeGSJn7Okl0kM=
 github.com/open-telemetry/opentelemetry-collector-contrib/exporter/prometheusremotewriteexporter v0.167.0 h1:VhzZlCtJdwAOW2u+ZVswBS0ocvnsaOyNvSGaeJDfp2U=
 github.com/open-telemetry/opentelemetry-collector-contrib/exporter/prometheusremotewriteexporter v0.167.0/go.mod h1:L5z2IB7hHqsTCl96b9ogSFS7RT61obF7JV6M4pjBl58=
 github.com/open-telemetry/opentelemetry-collector-contrib/extension/basicauthextension v0.167.0 h1:ASwbkfSbK4V2Uy8Xi7HR8r4z5CsLaand/nixpqnRvj8=
 github.com/open-telemetry/opentelemetry-collector-contrib/extension/basicauthextension v0.167.0/go.mod h1:F3+E1tvz/2spdK0d3SeKX+VzxCpI50A4M1cgdpEW98g=
+github.com/open-telemetry/opentelemetry-collector-contrib/extension/healthcheckextension v0.167.0 h1:sRIKzSoHITezJTtx67LTVJMW5SbA5OQJpVFOErwfSmk=
+github.com/open-telemetry/opentelemetry-collector-contrib/extension/healthcheckextension v0.167.0/go.mod h1:8KhWF9qr1unNCJ4pOEDZTfNuKTgCo9lputwXrZM/gYc=
 github.com/open-telemetry/opentelemetry-collector-contrib/extension/internal/basicauth v0.167.0 h1:7tY5AkAaMK4IN0o1mOGTHjD7YD1DK7xrPfE20kfTeTA=
 github.com/open-telemetry/opentelemetry-collector-contrib/extension/internal/basicauth v0.167.0/go.mod h1:E04xFWR4uLy5Y0uj0BpKYyAXHyLnymWFX0/mM0KsEZM=
 github.com/open-telemetry/opentelemetry-collector-contrib/extension/internal/credentialsfile v0.167.0 h1:ehb0VrbOR8G9vCz1kUoek+5rSBtHVDSPBnQM9Ux5DPY=
@@ -391,6 +395,8 @@ github.com/open-telemetry/opentelemetry-collector-contrib/internal/coreinternal 
 github.com/open-telemetry/opentelemetry-collector-contrib/internal/coreinternal v0.167.0/go.mod h1:ah6TBHYguNoo05rulhoUhBYf8MQ5bfNRhUYSWYruw0Y=
 github.com/open-telemetry/opentelemetry-collector-contrib/internal/filter v0.167.0 h1:oPPZX6CwPVMj7IM7z3oHY+5+m6yDX7fttoGYmjeYiIc=
 github.com/open-telemetry/opentelemetry-collector-contrib/internal/filter v0.167.0/go.mod h1:AfrgH5bcvjoi2PeqT2Mg0ZmA3prcOC04/2H1bIS81/w=
+github.com/open-telemetry/opentelemetry-collector-contrib/internal/healthcheck v0.167.0 h1:VAWsIsv96uefB+3CtxZCIdwdh56QEcR2VQxg289XkdA=
+github.com/open-telemetry/opentelemetry-collector-contrib/internal/healthcheck v0.167.0/go.mod h1:OfHIA2uNCS/psRuG0AQ2lMRkLPaPeXUvzz1ucMoRY1s=
 github.com/open-telemetry/opentelemetry-collector-contrib/internal/k8sconfig v0.167.0 h1:gFOKlEbpK58d6AlM17NAqui0mDXVl3lvxuMt1/olkGg=
 github.com/open-telemetry/opentelemetry-collector-contrib/internal/k8sconfig v0.167.0/go.mod h1:qYyJQVirqTP+KBN5R34MuAE3lk4Ntc1d59Vc5O/TT7A=
 github.com/open-telemetry/opentelemetry-collector-contrib/internal/metadataproviders v0.167.0 h1:/G+0w85H3G5VjWDK6vuu+MLlZ3ETxwppuE9sZIqb+Y0=
@@ -417,6 +423,8 @@ github.com/open-telemetry/opentelemetry-collector-contrib/pkg/resourcetotelemetr
 github.com/open-telemetry/opentelemetry-collector-contrib/pkg/resourcetotelemetry v0.167.0/go.mod h1:hCAXF9Wqc/eNuL2kTfqviAqHd5jKo6vI88mREqI5u9E=
 github.com/open-telemetry/opentelemetry-collector-contrib/pkg/sampling v0.167.0 h1:9zAXhUe2GexQGXqo/AYa4rYhyxtQyP6uI/c83UG9Gjs=
 github.com/open-telemetry/opentelemetry-collector-contrib/pkg/sampling v0.167.0/go.mod h1:K+WU+M/nWIVpIVZWj2u5uw7yGWaWtB9EuSSC/LNUhk4=
+github.com/open-telemetry/opentelemetry-collector-contrib/pkg/status v0.167.0 h1:mUZxi5SdniLopXyC5VMQtrFKnJCZnzNgTJdadXhsDFI=
+github.com/open-telemetry/opentelemetry-collector-contrib/pkg/status v0.167.0/go.mod h1:vEU3ne/GBvZ3DjYXJ1PM4TO/8mOaTsTZEWe9fYlpxmM=
 github.com/open-telemetry/opentelemetry-collector-contrib/pkg/translator/prometheus v0.167.0 h1:ZvnsaAhcoK6AbBJFBBZi8pH5X8N4IyK0a0/Fbz6mOS4=
 github.com/open-telemetry/opentelemetry-collector-contrib/pkg/translator/prometheus v0.167.0/go.mod h1:BjVcJ6pgc1l466Sk1DnXsng1ji7Kel4a0bmYNabD5mw=
 github.com/open-telemetry/opentelemetry-collector-contrib/pkg/translator/prometheusremotewrite v0.167.0 h1:o8fHY+gSwlmMdnASOiA5KLeU89guLB4bifayk7p7L+A=
