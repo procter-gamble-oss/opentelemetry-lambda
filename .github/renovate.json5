@@ -27,7 +27,9 @@
       customType: 'jsonata',
       fileFormat: 'yaml',
       managerFilePatterns: [
+        '/^nodejs\\/packages\\/layer\\/manifest\\.yaml$/',
         '/^ruby\\/src\\/manifest\\.yaml$/',
+        '/^python\\/src\\/manifest\\.yaml$/',
       ],
       matchStrings: [
         'dist.{"depName": package, "datasource": datasource, "currentValue": version}',
@@ -141,6 +143,16 @@
       semanticCommitType: 'build',
     },
     {
+      description: 'Group the Node.js manifest with npm updates',
+      matchFileNames: [
+        'nodejs/packages/layer/manifest.yaml',
+      ],
+      matchUpdateTypes: [
+        '!major',
+      ],
+      groupName: 'opentelemetry-deps-js',
+    },
+    {
       description: 'Group the Ruby manifest with Bundler updates',
       matchFileNames: [
         'ruby/src/manifest.yaml',
@@ -149,6 +161,16 @@
         '!major',
       ],
       groupName: 'opentelemetry-deps-ruby',
+    },
+    {
+      description: 'Group the Python manifest with pip updates',
+      matchFileNames: [
+        'python/src/manifest.yaml',
+      ],
+      matchUpdateTypes: [
+        '!major',
+      ],
+      groupName: 'opentelemetry-deps-python',
     },
     {
       matchPackageNames: [
