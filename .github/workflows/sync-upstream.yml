@@ -58,13 +58,21 @@ jobs:
         id: merge
         env:
           BRANCH: sync-upstream-${{ github.run_id }}-${{ github.run_attempt }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git remote add upstream https://github.com/open-telemetry/opentelemetry-lambda.git
-          git fetch upstream main
+          RELEASE_TAG="$(gh api repos/open-telemetry/opentelemetry-lambda/releases/latest --jq .tag_name)"
+          if [ -z "$RELEASE_TAG" ]; then
+            echo "::error::Could not determine the latest upstream release."
+            exit 1
+          fi
+          echo "release_tag=$RELEASE_TAG" >> "$GITHUB_OUTPUT"
+          echo "Syncing upstream release $RELEASE_TAG"
+          git fetch --no-tags upstream "refs/tags/$RELEASE_TAG:refs/tags/upstream-release"
           git switch -c "$BRANCH"
-          if git merge upstream/main --no-edit; then
+          if git merge upstream-release --no-edit -m "Merge upstream release $RELEASE_TAG"; then
             echo "conflict=false" >> "$GITHUB_OUTPUT"
           else
             git diff --name-only --diff-filter=U > "$RUNNER_TEMP/upstream-conflicts.txt"
@@ -95,7 +103,7 @@ jobs:
             const paths = fs.readFileSync(`${process.env.RUNNER_TEMP}/upstream-conflicts.txt`, 'utf8');
             const files = paths.slice(0, 50000).replace(/```/g, '`\u200b``');
             const report = [
-              `The upstream sync could not merge \`upstream/main\` into \`main\`. [View the workflow run](${runUrl}).`,
+              `The upstream sync could not merge upstream release \`${{ steps.merge.outputs.release_tag }}\` into \`main\`. [View the workflow run](${runUrl}).`,
               '',
               'Conflicting files:',
               '```',
@@ -160,16 +168,17 @@ jobs:
         uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7
         env:
           BRANCH: sync-upstream-${{ github.run_id }}-${{ github.run_attempt }}
+          RELEASE_TAG: ${{ steps.merge.outputs.release_tag }}
         with:
           github-token: ${{ steps.app-token.outputs.token || github.token }}
           script: |
             const { data: pr } = await github.rest.pulls.create({
               owner: context.repo.owner,
               repo: context.repo.repo,
-              title: 'Sync from upstream OpenTelemetry Lambda',
+              title: `Sync from upstream OpenTelemetry Lambda ${process.env.RELEASE_TAG}`,
               head: process.env.BRANCH,
               base: 'main',
-              body: 'Syncs changes from https://github.com/open-telemetry/opentelemetry-lambda and tidies the Lambda component Go module. Review and merge when required checks and approvals pass.'
+              body: `Syncs changes from the latest upstream release (${process.env.RELEASE_TAG}) of https://github.com/open-telemetry/opentelemetry-lambda and tidies the Lambda component Go module. Review and merge when required checks and approvals pass.`
             });
             core.setOutput('number', pr.number);
             console.log(`Pull request created: ${pr.html_url}`);
